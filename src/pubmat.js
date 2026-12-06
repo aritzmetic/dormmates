@@ -108,10 +108,19 @@ export async function makePubmat(list){
  return new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('Could not make the image.')),'image/jpeg',.92));
 }
 
-// phones: opens the share sheet (pick your GC app, or "Save Image" for Photos); desktop: normal download
-export async function savePubmat(blob,r){
- const name=`pubmat-${slug(r.space)}-${new Date(r.ps).toISOString().slice(0,10)}.jpg`,file=new File([blob],name,{type:'image/jpeg'});
- if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:`DormMate bills - ${r.space}`});return 'shared'}catch(e){if(e?.name==='AbortError')return 'cancel'}}
- const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+// PDF copy of the picture (one 4:5 page, same look). jsPDF is loaded only when needed.
+export async function makePubmatPdf(jpg,r){
+ const url=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=()=>no(new Error('Could not read the image.'));f.readAsDataURL(jpg)});
+ const {jsPDF}=await import('jspdf'),doc=new jsPDF({unit:'mm',format:[180,225],orientation:'portrait'});
+ doc.addImage(url,'JPEG',0,0,180,225,undefined,'FAST');
+ doc.setProperties({title:`DormMate bills - ${r.space}`,author:'DormMate'});
+ return doc.output('blob');
+}
+
+// kind: 'jpg' | 'pdf'.  mode: 'share' = phone share sheet (pick the GC, or "Save Image" / "Save to Files"), 'download' = saves a file straight to the device.
+export async function savePubmat(blob,r,kind='jpg',mode='share'){
+ const ext=kind==='pdf'?'pdf':'jpg',name=`pubmat-${slug(r.space)}-${new Date(r.ps).toISOString().slice(0,10)}.${ext}`,file=new File([blob],name,{type:kind==='pdf'?'application/pdf':'image/jpeg'});
+ if(mode==='share'&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:`DormMate bills - ${r.space}`});return 'shared'}catch(e){if(e?.name==='AbortError')return 'cancel'}}
+ const a=document.createElement('a'),u=URL.createObjectURL(file);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);
  return 'download';
 }
