@@ -139,7 +139,7 @@ export default function App(){
  const post=async()=>{if(!nt.trim())return;const nr=await addDoc(col('notes'),{uid:u.uid,text:nt.trim(),createdAt:Date.now()});setNt('');ping({sid:sp.id,kind:'note',id:nr.id})};
  const delItem=async(c,id)=>{if(!confirm('Delete this permanently for everyone?'))return;try{await deleteDoc(doc(db,'spaces',sp.id,c,id));buzz();say('Deleted')}catch(e){say('Delete failed: '+e.message,5000)}};
  const dlR=async list=>{try{const{downloadReceipts}=await import('./receipt');await downloadReceipts(list.map(x=>({...x,paid:!!B.find(z=>z.id===x.cyc)?.paid?.[x.uid]})))}catch(e){say('Could not make the PDF: '+e.message,5000)}};
- const pubmat=r=>setPm({...r,paid:!!B.find(z=>z.id===r.cyc)?.paid?.[r.uid]});
+ const pubmat=list=>setPm(list.map(x=>({...x,paid:!!B.find(z=>z.id===x.cyc)?.paid?.[x.uid]})));
  const aw=!on&&away(u.uid,PX),awayCard=aw&&<Item data-tour="away"><h3>Auto time-in {dayWord(aw.D)} at 8:00 PM</h3><p className="mut" style={{marginBottom:12}}>Still not in the dorm? Confirm between 7:30 and 8:00 PM with a picture or your location. If you don't, you're timed in automatically.</p>
   <button className={`w ${aw.open?'pri':''}`} disabled={!aw.open} onClick={()=>setMenu('away')}>{aw.open?"📍 I'm still away":'Opens at 7:30 PM'}</button></Item>;
  const Home=()=>{const ms=members.map(m=>({...m,h:H(m.id)})).sort((a,b)=>b.h-a.h),mx=Math.max(1,...ms.map(m=>m.h)),h=H(u.uid),home=members.filter(m=>last(m.id)?.type==='in').length;
@@ -255,9 +255,10 @@ export default function App(){
     {b.final&&<Item data-tour="receipts"><h3>🧾 Receipts</h3>
      {owner?<><p className="mut" style={{marginBottom:10}}>{b.receiptsAt?`Sent ${fmt(b.receiptsAt)}. Regenerate if you reopened and changed anything.`:'Create a PDF receipt for each member showing exactly how their share was computed. Members see only their own.'}</p>
       <button className="pri w" onClick={makeReceipts}>{b.receiptsAt?'🔄 Regenerate & resend':'🧾 Generate & send receipts'}</button>
-      {RC.length>0&&<>{hm.filter(m=>RC.some(x=>x.uid===m.id)).map(m=><div key={m.id} className="row sp" style={{marginTop:10}}><span>{m.n}</span><div className="row" style={{gap:8}}><button className="sm" onClick={()=>view(hm.map(z=>RC.find(x=>x.uid===z.id)).filter(Boolean),hm.filter(z=>RC.some(x=>x.uid===z.id)).findIndex(z=>z.id===m.id))}>👁 View</button><button className="sm" onClick={()=>dl([RC.find(x=>x.uid===m.id)])}>⬇ PDF</button><button className="sm" onClick={()=>pubmat(RC.find(x=>x.uid===m.id))}>🖼 Pubmat</button></div></div>)}
-       <button className="sm w" style={{marginTop:12}} onClick={()=>dl(hm.map(m=>RC.find(x=>x.uid===m.id)).filter(Boolean))}>⬇ All receipts (one PDF)</button></>}</>
-     :myRc?<><p className="mut" style={{marginBottom:10}}>Your receipt shows every step of how your share was computed.</p><button className="pri w" style={{marginBottom:8}} onClick={()=>view([myRc])}>👁 View my receipt</button><button className="w" style={{marginBottom:8}} onClick={()=>dl([myRc])}>⬇ Download PDF</button><button className="w" onClick={()=>pubmat(myRc)}>🖼 Save bill pubmat (JPEG)</button></>
+      {RC.length>0&&<>{hm.filter(m=>RC.some(x=>x.uid===m.id)).map(m=><div key={m.id} className="row sp" style={{marginTop:10}}><span>{m.n}</span><div className="row" style={{gap:8}}><button className="sm" onClick={()=>view(hm.map(z=>RC.find(x=>x.uid===z.id)).filter(Boolean),hm.filter(z=>RC.some(x=>x.uid===z.id)).findIndex(z=>z.id===m.id))}>👁 View</button><button className="sm" onClick={()=>dl([RC.find(x=>x.uid===m.id)])}>⬇ PDF</button></div></div>)}
+       <button className="sm w" style={{marginTop:12}} onClick={()=>dl(hm.map(m=>RC.find(x=>x.uid===m.id)).filter(Boolean))}>⬇ All receipts (one PDF)</button>
+       <button className="pri w" style={{marginTop:8}} onClick={()=>pubmat(hm.map(m=>RC.find(x=>x.uid===m.id)).filter(Boolean))}>🖼 Group pubmat (for the GC)</button></>}</>
+     :myRc?<><p className="mut" style={{marginBottom:10}}>Your receipt shows every step of how your share was computed.</p><button className="pri w" style={{marginBottom:8}} onClick={()=>view([myRc])}>👁 View my receipt</button><button className="w" onClick={()=>dl([myRc])}>⬇ Download PDF</button></>
       :<p className="mut">Your receipt will appear here once the host sends it.</p>}</Item>}</>
    :<Item><span className="mut">The host hasn't sent this period's bills yet. You'll get a notification when they do.</span></Item>}</List>};
 
@@ -289,7 +290,7 @@ export default function App(){
     <div className="card row sp" style={{marginTop:12}}><div><div className="mut">Invite code</div><b style={{fontSize:22,letterSpacing:2}}>{sp.code}</b></div><button className="sm" onClick={()=>navigator.clipboard?.writeText(sp.code).then(()=>say('Code copied'))}>Copy</button></div>
     <SpaceForm u={u} open={open} say={say}/></>}
   </Sheet>}</AnimatePresence>
-  <AnimatePresence>{rv&&<ReceiptView key="rv" list={rv.list} i={rv.i} setI={i=>setRv({...rv,i})} paid={x=>!!B.find(z=>z.id===x.cyc)?.paid?.[x.uid]} onClose={()=>setRv(null)} onDownload={dlR} onPubmat={pubmat}/>}{pm&&<PubmatView key="pm" r={pm} say={say} onClose={()=>setPm(null)}/>}</AnimatePresence>
+  <AnimatePresence>{rv&&<ReceiptView key="rv" list={rv.list} i={rv.i} setI={i=>setRv({...rv,i})} paid={x=>!!B.find(z=>z.id===x.cyc)?.paid?.[x.uid]} onClose={()=>setRv(null)} onDownload={dlR}/>}{pm&&<PubmatView key="pm" list={pm} say={say} onClose={()=>setPm(null)}/>}</AnimatePresence>
   {gal&&<Gallery sp={sp} members={members} nm={nm} zoom={setZoom} onClose={()=>setGal(false)}/>}
   {bz&&<Buys u={u} sp={sp} owner={owner} members={members} nm={nm} say={say} stay={stay} r={r} onClose={()=>setBz(false)}/>}
   {tourEl}

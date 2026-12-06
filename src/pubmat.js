@@ -20,96 +20,98 @@ function rr(g,x,y,w,h,r){r=Math.min(r,w/2,h/2);g.beginPath();g.moveTo(x+r,y);g.a
 // 4-point sparkle
 function spark(g,x,y,s,col){g.save();g.translate(x,y);g.beginPath();g.moveTo(0,-s);g.quadraticCurveTo(0,0,s,0);g.quadraticCurveTo(0,0,0,s);g.quadraticCurveTo(0,0,-s,0);g.quadraticCurveTo(0,0,0,-s);g.fillStyle=col;g.fill();g.restore()}
 
-export async function makePubmat(r){
- // make sure the app fonts are ready before drawing (canvas does not wait for them)
+// ONE general pubmat for the whole dorm. `list` = every member's receipt (the host is the only one allowed to read them all).
+export async function makePubmat(list){
  try{await Promise.all([document.fonts.load(F(800,100)),document.fonts.load(F(700,30,'D')),document.fonts.load(F(500,30,'D'))])}catch{}
-
+ const r0=list[0],n=list.length;
  const cv=document.createElement('canvas');cv.width=W;cv.height=H;
  const g=cv.getContext('2d');
- const U=!!r.useDays,fh=h=>U?`${+(h/24).toFixed(2)} day${Math.abs(h/24-1)<1e-9?'':'s'}`:dur(h);
- const paid=!!r.paid,left=r.due?daysLeft(r.due):null,first=String(r.name||'').trim().split(/\s+/)[0]||'there';
+ const U=!!r0.useDays,fh=h=>U?`${+(h/24).toFixed(2)} day${Math.abs(h/24-1)<1e-9?'':'s'}`:dur(h);
+ const nPaid=list.filter(x=>x.paid).length,allPaid=nPaid===n,left=r0.due?daysLeft(r0.due):null;
+ const elec=+r0.elec||0,water=+r0.water||0,grand=list.reduce((t,x)=>t+(+x.total||0),0);
 
- // text helper: shrinks the font until the text fits `max`
  const T=(s,x,y,{w=700,size=30,fam='D',color=C.ink,align='left',max,alpha=1}={})=>{
   s=String(s);if(max){while(size>12){g.font=F(w,size,fam);if(g.measureText(s).width<=max)break;size-=2}}
   g.font=F(w,size,fam);g.fillStyle=color;g.textAlign=align;g.textBaseline='alphabetic';g.globalAlpha=alpha;g.fillText(s,x,y);g.globalAlpha=1;return size};
- const box=(x,y,w,h,fill,rad=0,{shadow=false,stroke,lw=2}={})=>{
+ const box=(x,y,w,h,fill,rad=0,{shadow=false}={})=>{
   g.save();if(shadow){g.shadowColor='rgba(80,60,170,.16)';g.shadowBlur=60;g.shadowOffsetY=24}
-  rr(g,x,y,w,h,rad);if(fill){g.fillStyle=fill;g.fill()}g.restore();
-  if(stroke){rr(g,x,y,w,h,rad);g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}};
+  rr(g,x,y,w,h,rad);if(fill){g.fillStyle=fill;g.fill()}g.restore()};
 
  // ---------- soft pastel background ----------
  g.fillStyle=C.bg;g.fillRect(0,0,W,H);
  const blob=(x,y,rad,col,a)=>{const gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,col);gr.addColorStop(1,'rgba(255,255,255,0)');g.globalAlpha=a;g.fillStyle=gr;g.fillRect(0,0,W,H);g.globalAlpha=1};
- blob(960,120,520,'#b9bcff',.85);blob(80,560,460,'#ffd98a',.55);blob(1040,1100,520,'#ffc6da',.5);blob(220,1320,520,'#bff0dc',.6);
- spark(g,880,250,34,C.lamp);spark(g,940,318,16,C.peri);spark(g,820,320,12,'#ff8fb1');
+ blob(960,120,520,'#b9bcff',.85);blob(60,600,460,'#ffd98a',.5);blob(1040,1000,520,'#ffc6da',.5);blob(220,1320,520,'#bff0dc',.6);
+ spark(g,900,170,30,C.lamp);spark(g,956,226,14,C.peri);spark(g,846,232,11,'#ff8fb1');
 
  // ---------- header ----------
- box(PAD,64,64,64,C.lamp,20);box(PAD,104,22,24,C.lamp);box(PAD+18,84,10,10,C.ink,5);box(PAD+36,84,10,10,C.ink,5);
- T('DormMate',PAD+84,110,{w:800,size:44,fam:'B'});
- T("Who's home? Who owes?",PAD+84,140,{size:21,color:C.mut,w:500});
- const per=`${ds(r.ps)} – ${dt(r.pe)}`;g.font=F(700,25);const pw=Math.min(g.measureText(per).width+60,440);
- box(W-PAD-pw,76,pw,56,C.white,28,{shadow:true});T(per,W-PAD-pw/2,113,{size:25,align:'center',max:pw-40});
+ box(PAD,56,64,64,C.lamp,20);box(PAD,96,22,24,C.lamp);box(PAD+18,76,10,10,C.ink,5);box(PAD+36,76,10,10,C.ink,5);
+ T('DormMate',PAD+84,102,{w:800,size:44,fam:'B'});
+ T("Who's home? Who owes?",PAD+84,132,{size:21,color:C.mut,w:500});
+ const per=`${ds(r0.ps)} – ${dt(r0.pe)}`;g.font=F(700,25);const pw=Math.min(g.measureText(per).width+60,440);
+ box(W-PAD-pw,68,pw,56,C.white,28,{shadow:true});T(per,W-PAD-pw/2,105,{size:25,align:'center',max:pw-40});
 
- // ---------- hero ----------
- const tag=paid?'ALL SETTLED':'BILLS ARE IN';
- g.font=F(800,22);const tw0=g.measureText(tag).width+72;
- box(PAD,196,tw0,52,paid?'#d5f7e8':C.lampSoft,26);g.beginPath();g.arc(PAD+28,222,8,0,7);g.fillStyle=paid?'#12a672':'#e08a00';g.fill();
- T(tag,PAD+48,229,{w:800,size:22,color:paid?'#0d6b4a':'#8a5200'});
-
- // headline: "Bayaran" + highlighted "na!"
- const a=paid?'Salamat':'Bayaran',b=paid?'po!':'na!',hy=392;let hs=170;
+ // ---------- headline: "Bayaran" + highlighted "na!" ----------
+ const a=allPaid?'Salamat':'Bayaran',b=allPaid?'po!':'na!',hy=300;let hs=150;
  while(hs>60){g.font=F(800,hs,'B');if(g.measureText(a+' '+b).width<=CW)break;hs-=4}
  g.font=F(800,hs,'B');const aw=g.measureText(a+' ').width,bw=g.measureText(b).width;
- g.save();g.translate(PAD+aw+bw/2,hy-hs*.3);g.rotate(-.025);box(-bw/2-18,-hs*.52,bw+36,hs*.82,paid?C.ok:C.lamp,hs*.2);g.restore();
+ g.save();g.translate(PAD+aw+bw/2,hy-hs*.3);g.rotate(-.025);box(-bw/2-18,-hs*.52,bw+36,hs*.82,allPaid?C.ok:C.lamp,hs*.2);g.restore();
  T(a,PAD,hy,{w:800,size:hs,fam:'B'});T(b,PAD+aw,hy,{w:800,size:hs,fam:'B'});
- T(paid?`Thank you, ${first}! Your bill is paid. 🎉`:`Hi ${first}! Here's your share for ${r.space}.`,PAD,hy+76,{size:34,color:C.mut,w:500,max:CW});
+ T(allPaid?`Everyone in ${r0.space} has paid. Thank you! 🎉`:`${r0.space} bills are in. Please pay on or before the deadline.`,PAD,hy+64,{size:30,color:C.mut,w:500,max:CW});
 
- // ---------- total card ----------
- const cy=hy+112,ch=312;
+ // ---------- dorm total ----------
+ const cy=396,ch=232;
  box(PAD,cy,CW,ch,C.white,56,{shadow:true});
- T('YOUR TOTAL',PAD+52,cy+70,{size:22,color:C.mut,w:700});
- box(W-PAD-52-200,cy+38,200,44,paid?'#d5f7e8':C.periSoft,22);T(paid?'PAID ✓':'TO PAY',W-PAD-52-100,cy+69,{w:800,size:21,color:paid?'#0d6b4a':C.peri,align:'center'});
- T(php(r.total),PAD+52,cy+192,{w:800,size:150,fam:'B',max:CW-104});
- // electricity / water chips
- const chip=(x,lab,val,bg)=>{const cw=(CW-104-20)/2;box(x,cy+236,cw,52,bg,26);T(lab,x+24,cy+270,{size:20,color:C.mut,w:700});T(val,x+cw-24,cy+271,{w:800,size:26,fam:'B',align:'right',max:cw-190})};
- chip(PAD+52,'⚡ Electricity',php(r.eBase+r.eUse),C.lampSoft);chip(PAD+52+(CW-104-20)/2+20,'💧 Water',php(r.wBase+r.wUse),C.periSoft);
+ T('DORM TOTAL',PAD+52,cy+58,{size:22,color:C.mut});
+ const tag=`${n} dormmate${n===1?'':'s'}`;g.font=F(800,21);const tgw=g.measureText(tag).width+44;
+ box(W-PAD-52-tgw,cy+30,tgw,44,C.periSoft,22);T(tag,W-PAD-52-tgw/2,cy+60,{w:800,size:21,color:C.peri,align:'center'});
+ T(php(grand),PAD+52,cy+152,{w:800,size:100,fam:'B',max:CW-104});
+ const cw=(CW-104-20)/2,chip=(x,lab,val,bg)=>{box(x,cy+168,cw,46,bg,23);T(lab,x+22,cy+199,{size:19,color:C.mut,w:700});T(val,x+cw-22,cy+200,{w:800,size:24,fam:'B',align:'right',max:cw-170})};
+ chip(PAD+52,'⚡ Electricity',php(elec),C.lampSoft);chip(PAD+52+cw+20,'💧 Water',php(water),C.periSoft);
 
- // ---------- bottom row: deadline (dark) + hours ----------
- const ry=cy+ch+32,rh=316,lw=500,rw=CW-lw-24,rx=PAD+lw+24;
- box(PAD,ry,lw,rh,C.ink,56,{shadow:true});
- T('PAY BY',PAD+44,ry+66,{size:22,color:C.lamp,w:700});
- if(r.due){const d=new Date(r.due);T(ds(r.due),PAD+44,ry+150,{w:800,size:96,fam:'B',color:C.white,max:lw-88});
-  T(`${d.toLocaleDateString('en-PH',{weekday:'long'})} · ${d.getFullYear()}`,PAD+44,ry+190,{size:26,color:'#b9b2dc',w:500})}
- else T('—',PAD+44,ry+150,{w:800,size:96,fam:'B',color:C.white});
- const st=paid?{t:'Paid ✓',bg:C.ok,fg:C.okInk}:left==null?null
+ // ---------- who pays what ----------
+ const my=cy+ch+30,bottomY=1110,mh=bottomY-30-my;
+ box(PAD,my,CW,mh,C.white,56,{shadow:true});
+ T('WHO PAYS WHAT',PAD+52,my+62,{size:22,color:C.mut});
+ const ptxt=`${nPaid} of ${n} paid`;g.font=F(800,21);const ppw=g.measureText(ptxt).width+44;
+ box(W-PAD-52-ppw,my+30,ppw,44,allPaid?'#d5f7e8':C.lampSoft,22);T(ptxt,W-PAD-52-ppw/2,my+60,{w:800,size:21,color:allPaid?'#0d6b4a':'#8a5200',align:'center'});
+ const rows0=my+88,rh=Math.min(96,(mh-88-20)/n),AV=['#ffd98a','#b9bcff','#ffc6da','#bff0dc','#ffe0b8','#d9c8ff'];
+ list.forEach((x,k)=>{
+  const y=rows0+k*rh,mid=y+rh/2,rad=Math.min(30,rh*.36),amtR=W-PAD-52;
+  if(k)box(PAD+52,y,CW-104,2,'#f0ecfb',1);
+  g.beginPath();g.arc(PAD+52+rad,mid,rad,0,7);g.fillStyle=AV[k%AV.length];g.fill();
+  T(String(x.name||'?').trim().charAt(0).toUpperCase(),PAD+52+rad,mid+rad*.36,{w:800,size:Math.round(rad*.95),fam:'B',align:'center'});
+  const pc=x.totalHours?x.hours/x.totalHours*100:null,nx=PAD+52+rad*2+22;
+  T(x.name,nx,mid-(rh>70?2:-8),{w:700,size:Math.min(32,rh*.36),max:rh>70?330:250});
+  if(rh>70)T(`${fh(x.hours)}${pc==null?'':` · ${pc.toFixed(0)}%`}`,nx,mid+28,{size:21,color:C.mut,w:500,max:330});
+  else T(`${fh(x.hours)}${pc==null?'':` · ${pc.toFixed(0)}%`}`,nx+270,mid+8,{size:20,color:C.mut,w:500,max:200});
+  const as=T(php(x.total),amtR,mid+(rh>70?11:10),{w:800,size:Math.min(34,rh*.38),fam:'B',align:'right',max:240});g.font=F(800,as,'B');const aw2=g.measureText(php(x.total)).width;
+  if(x.paid){const t='PAID ✓';g.font=F(800,18);const w2=g.measureText(t).width+28;box(amtR-aw2-18-w2,mid-17,w2,34,'#d5f7e8',17);T(t,amtR-aw2-18-w2/2,mid+6,{w:800,size:18,color:'#0d6b4a',align:'center'})}
+ });
+
+ // ---------- deadline + pay to ----------
+ const ry=bottomY,rhh=170,lw=580,rw=CW-lw-24,rx=PAD+lw+24;
+ box(PAD,ry,lw,rhh,C.ink,52,{shadow:true});
+ T('PAY BY',PAD+44,ry+56,{size:22,color:C.lamp});
+ if(r0.due){const d=new Date(r0.due);T(ds(r0.due),PAD+44,ry+118,{w:800,size:76,fam:'B',color:C.white,max:250});
+  T(d.toLocaleDateString('en-PH',{weekday:'long'}),PAD+44,ry+150,{size:20,color:'#b9b2dc',w:500,max:250})}
+ const st=allPaid?{t:'All paid ✓',bg:C.ok,fg:C.okInk}:left==null?null
   :left<0?{t:`Overdue · ${-left} day${left===-1?'':'s'}`,bg:C.bad,fg:C.badInk}
   :left===0?{t:'Due today',bg:C.bad,fg:C.badInk}
   :{t:`${left} day${left===1?'':'s'} left`,bg:C.lamp,fg:'#3b2600'};
- if(st){const pw2=lw-88;box(PAD+44,ry+rh-92,pw2,60,st.bg,30);T(st.t,PAD+44+pw2/2,ry+rh-52,{w:800,size:30,fam:'B',color:st.fg,align:'center',max:pw2-30})}
-
- box(rx,ry,rw,rh,C.white,56,{shadow:true});
- T(U?'YOUR DAYS':'YOUR HOURS',rx+40,ry+66,{size:22,color:C.mut});
- T(fh(r.hours),rx+40,ry+142,{w:800,size:58,fam:'B',max:rw-80});
- const pc=r.totalHours?Math.max(0,Math.min(100,r.hours/r.totalHours*100)):null,bx=rx+40,bwid=rw-80;
- box(bx,ry+176,bwid,20,C.track,10);
- if(pc!=null&&pc>0){const gr=g.createLinearGradient(bx,0,bx+bwid,0);gr.addColorStop(0,C.peri);gr.addColorStop(1,'#ff8fb1');box(bx,ry+176,Math.max(20,bwid*pc/100),20,gr,10)}
- T(pc==null?'—':`${pc.toFixed(1)}% of the dorm`,bx,ry+236,{w:800,size:30,fam:'B',color:C.peri,max:bwid});
- T(`of ${fh(r.totalHours)} total`,bx,ry+272,{size:22,color:C.mut,w:500,max:bwid});
-
- // ---------- footer ----------
- const fy=ry+rh+32;
- box(PAD,fy,CW,80,C.white,40,{shadow:true});
- T(paid?'Thank you for paying on time! 🙏':`Pay ${r.host} on or before the deadline. Salamat! 🙏`,W/2,fy+51,{size:28,align:'center',max:CW-60});
- T('made with DormMate',W/2,H-38,{size:19,color:C.mut,align:'center',w:500});
+ if(st){const sw=240,sx=PAD+lw-36-sw;box(sx,ry+54,sw,62,st.bg,31);T(st.t,sx+sw/2,ry+94,{w:800,size:28,fam:'B',color:st.fg,align:'center',max:sw-28})}
+ box(rx,ry,rw,rhh,C.white,52,{shadow:true});
+ T('PAY TO',rx+36,ry+56,{size:22,color:C.mut});
+ T(r0.host,rx+36,ry+116,{w:800,size:46,fam:'B',max:rw-72});
+ T('the host · Salamat! 🙏',rx+36,ry+152,{size:21,color:C.mut,w:500,max:rw-72});
+ T('made with DormMate',W/2,H-30,{size:19,color:C.mut,align:'center',w:500});
 
  return new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('Could not make the image.')),'image/jpeg',.92));
 }
 
-// phones: opens the share sheet (choose "Save Image" to put it in Photos / Gallery); desktop: normal download
+// phones: opens the share sheet (pick your GC app, or "Save Image" for Photos); desktop: normal download
 export async function savePubmat(blob,r){
- const name=`pubmat-${slug(r.name)}-${new Date(r.ps).toISOString().slice(0,10)}.jpg`,file=new File([blob],name,{type:'image/jpeg'});
- if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:`DormMate bill - ${r.name}`});return 'shared'}catch(e){if(e?.name==='AbortError')return 'cancel'}}
+ const name=`pubmat-${slug(r.space)}-${new Date(r.ps).toISOString().slice(0,10)}.jpg`,file=new File([blob],name,{type:'image/jpeg'});
+ if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:`DormMate bills - ${r.space}`});return 'shared'}catch(e){if(e?.name==='AbortError')return 'cancel'}}
  const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
  return 'download';
 }
