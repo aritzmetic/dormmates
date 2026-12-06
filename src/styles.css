@@ -80,6 +80,7 @@ input[type=time],input[type=datetime-local],input[type=date]{color-scheme:inheri
 .rv{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column}
 .rvbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--navbg);border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}
 .rvbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 12px calc(30px + env(safe-area-inset-bottom))}
+.pmimg{display:block;width:100%;max-width:520px;margin:auto;border-radius:18px;box-shadow:0 20px 60px #0008}
 .paper{max-width:560px;margin:auto;background:#fff;color:#1c143c;border-radius:18px;overflow:hidden;user-select:text;box-shadow:0 20px 60px #0008}
 .paper .ph{background:#170f2e;color:#fff;padding:18px 18px 16px}.pmark{width:30px;height:30px;border-radius:10px 10px 10px 3px;background:var(--lamp);display:block;flex:none}
 .pname{font:800 20px 'Bricolage Grotesque',sans-serif;display:block}.psub{font-size:11px;color:#c8c1eb;line-height:1.35}

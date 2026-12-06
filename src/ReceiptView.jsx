@@ -6,7 +6,7 @@ const dt=t=>new Date(t).toLocaleDateString('en-PH',{month:'short',day:'numeric',
 const dur=h=>{const m=Math.round((+h||0)*60);return `${Math.floor(m/60)}h ${String(m%60).padStart(2,'0')}m`};
 
 // In-app receipt viewer: same numbers and layout as the PDF, opens as a full-screen pop-up.
-export default function ReceiptView({list,i,setI,paid,onClose,onDownload}){
+export default function ReceiptView({list,i,setI,paid,onClose,onDownload,onPubmat}){
  const r=list[i],U=!!r.useDays,fh=h=>U?`${+(h/24).toFixed(2)} day${Math.abs(h/24-1)<1e-9?'':'s'}`:dur(h),uw=U?'days':'hours',isPaid=paid(r),ep=r.nFixed?r.pct:0,d=r.daily||[],mx=Math.max(1,...d),
   pc=r.totalHours?r.hours/r.totalHours*100:100/list.length,rateE=r.totalHours?r.poolEUse/r.totalHours:0,rateW=r.totalHours?r.poolWUse/r.totalHours:0;
  const rows=[
@@ -20,7 +20,7 @@ export default function ReceiptView({list,i,setI,paid,onClose,onDownload}){
   <div className="rvbar">
    <button className="sm" onClick={onClose}>✕ Close</button>
    {list.length>1?<div className="row" style={{gap:8}}><button className="sm" disabled={i===0} onClick={()=>setI(i-1)}>‹</button><span className="mut">{i+1} / {list.length}</span><button className="sm" disabled={i===list.length-1} onClick={()=>setI(i+1)}>›</button></div>:<span/>}
-   <button className="pri sm" onClick={()=>onDownload([r])}>⬇ Download PDF</button>
+   <div className="row" style={{gap:8}}><button className="sm" onClick={()=>onPubmat(r)}>🖼 Pubmat</button><button className="pri sm" onClick={()=>onDownload([r])}>⬇ PDF</button></div>
   </div>
   <div className="rvbody"><div className="paper">
    <div className="ph"><div className="row sp"><div className="row" style={{gap:10}}><span className="pmark"/><div><b className="pname">DormMate</b><div className="psub">Who's home? Who owes?</div></div></div>
