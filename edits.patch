@@ -1,0 +1,124 @@
+--- a/src/App.jsx	2026-11-09 09:59:21.000000000 +0000
++++ b/src/App.jsx	2026-12-06 19:14:53.417584474 +0000
+@@ -6,6 +6,7 @@
+ import {enablePush} from './push';
+ import {ping,hostact} from './notify';
+ import ReceiptView from './ReceiptView';
++import PubmatView from './PubmatView';
+ import Fixes from './Fixes';
+ import Settings from './Settings';
+ import Tour,{TOUR_V} from './Tour';
+@@ -37,7 +38,7 @@
+ export default function App(){
+  const [u,setU]=useState(null),[ready,setReady]=useState(false),[loaded,setLoaded]=useState(false),[spaces,setSpaces]=useState([]),[sid,setSid]=useState(localStorage.getItem('sid'));
+  const [P,setP]=useState([]),[X,setX]=useState([]),[B,setB]=useState([]),[AO,setAO]=useState([]);
+- const [tab,setTab]=useState('home'),[off,setOff]=useState(0),[menu,setMenu]=useState(null),[zoom,setZoom]=useState(null),[sel,setSel]=useState(null),[toast,setToast]=useState(''),[burst,setBurst]=useState(0),[,tick]=useState(0),[hf,setHf]=useState('all'),[nt,setNt]=useState(''),[N,setN]=useState([]),[A,setA]=useState([]),[R,setR]=useState([]),[PF,setPF]=useState(null),[rv,setRv]=useState(null),[PFL,setPFL]=useState(false),[cam,setCam]=useState(null),[upd,setUpd]=useState(null),[PRS,setPRS]=useState({}),[CM,setCM]=useState([]),[cm,setCm]=useState(null),[ctext,setCtext]=useState(''),[vn,setVn]=useState({}),[vb,setVb]=useState(null),[vfT,setVfT]=useState(null),[bsel,setBsel]=useState(null),[selCm,setSelCm]=useState(false),[pnote,setPnote]=useState(''),[ne,setNe]=useState(null),[hideN,setHideN_]=useState(localStorage.getItem('hideNotes')==='1'),[tour,setTour]=useState(false),[BD,setBD]=useState([]),[thm,setThm_]=useState(getTheme());
++ const [tab,setTab]=useState('home'),[off,setOff]=useState(0),[menu,setMenu]=useState(null),[zoom,setZoom]=useState(null),[sel,setSel]=useState(null),[toast,setToast]=useState(''),[burst,setBurst]=useState(0),[,tick]=useState(0),[hf,setHf]=useState('all'),[nt,setNt]=useState(''),[N,setN]=useState([]),[A,setA]=useState([]),[R,setR]=useState([]),[PF,setPF]=useState(null),[rv,setRv]=useState(null),[pm,setPm]=useState(null),[PFL,setPFL]=useState(false),[cam,setCam]=useState(null),[upd,setUpd]=useState(null),[PRS,setPRS]=useState({}),[CM,setCM]=useState([]),[cm,setCm]=useState(null),[ctext,setCtext]=useState(''),[vn,setVn]=useState({}),[vb,setVb]=useState(null),[vfT,setVfT]=useState(null),[bsel,setBsel]=useState(null),[selCm,setSelCm]=useState(false),[pnote,setPnote]=useState(''),[ne,setNe]=useState(null),[hideN,setHideN_]=useState(localStorage.getItem('hideNotes')==='1'),[tour,setTour]=useState(false),[BD,setBD]=useState([]),[thm,setThm_]=useState(getTheme());
+  const setThm=m=>{setTheme(m);setThm_(m)};
+  const PX=withOff(withFix(P,X),AO); // punches + approved time-in-only / time-out-only fixes + approved "no 8 PM auto time-in" days (as virtual away confirmations)
+  const say=(m,ms=2200)=>{setToast(m);setTimeout(()=>setToast(''),ms)};
+@@ -138,6 +139,7 @@
+  const post=async()=>{if(!nt.trim())return;const nr=await addDoc(col('notes'),{uid:u.uid,text:nt.trim(),createdAt:Date.now()});setNt('');ping({sid:sp.id,kind:'note',id:nr.id})};
+  const delItem=async(c,id)=>{if(!confirm('Delete this permanently for everyone?'))return;try{await deleteDoc(doc(db,'spaces',sp.id,c,id));buzz();say('Deleted')}catch(e){say('Delete failed: '+e.message,5000)}};
+  const dlR=async list=>{try{const{downloadReceipts}=await import('./receipt');await downloadReceipts(list.map(x=>({...x,paid:!!B.find(z=>z.id===x.cyc)?.paid?.[x.uid]})))}catch(e){say('Could not make the PDF: '+e.message,5000)}};
++ const pubmat=list=>setPm(list.map(x=>({...x,paid:!!B.find(z=>z.id===x.cyc)?.paid?.[x.uid],p:members.find(m=>m.id===x.uid)?.p||''})));   // p = the same profile photo the app shows (Av)
+  const aw=!on&&away(u.uid,PX),awayCard=aw&&<Item data-tour="away"><h3>Auto time-in {dayWord(aw.D)} at 8:00 PM</h3><p className="mut" style={{marginBottom:12}}>Still not in the dorm? Confirm between 7:30 and 8:00 PM with a picture or your location. If you don't, you're timed in automatically.</p>
+   <button className={`w ${aw.open?'pri':''}`} disabled={!aw.open} onClick={()=>setMenu('away')}>{aw.open?"📍 I'm still away":'Opens at 7:30 PM'}</button></Item>;
+  const Home=()=>{const ms=members.map(m=>({...m,h:H(m.id)})).sort((a,b)=>b.h-a.h),mx=Math.max(1,...ms.map(m=>m.h)),h=H(u.uid),home=members.filter(m=>last(m.id)?.type==='in').length;
+@@ -254,7 +256,8 @@
+      {owner?<><p className="mut" style={{marginBottom:10}}>{b.receiptsAt?`Sent ${fmt(b.receiptsAt)}. Regenerate if you reopened and changed anything.`:'Create a PDF receipt for each member showing exactly how their share was computed. Members see only their own.'}</p>
+       <button className="pri w" onClick={makeReceipts}>{b.receiptsAt?'🔄 Regenerate & resend':'🧾 Generate & send receipts'}</button>
+       {RC.length>0&&<>{hm.filter(m=>RC.some(x=>x.uid===m.id)).map(m=><div key={m.id} className="row sp" style={{marginTop:10}}><span>{m.n}</span><div className="row" style={{gap:8}}><button className="sm" onClick={()=>view(hm.map(z=>RC.find(x=>x.uid===z.id)).filter(Boolean),hm.filter(z=>RC.some(x=>x.uid===z.id)).findIndex(z=>z.id===m.id))}>👁 View</button><button className="sm" onClick={()=>dl([RC.find(x=>x.uid===m.id)])}>⬇ PDF</button></div></div>)}
+-       <button className="sm w" style={{marginTop:12}} onClick={()=>dl(hm.map(m=>RC.find(x=>x.uid===m.id)).filter(Boolean))}>⬇ All receipts (one PDF)</button></>}</>
++       <button className="sm w" style={{marginTop:12}} onClick={()=>dl(hm.map(m=>RC.find(x=>x.uid===m.id)).filter(Boolean))}>⬇ All receipts (one PDF)</button>
++       <button className="pri w" style={{marginTop:8}} onClick={()=>pubmat(hm.map(m=>RC.find(x=>x.uid===m.id)).filter(Boolean))}>🖼 Group pubmat (for the GC)</button></>}</>
+      :myRc?<><p className="mut" style={{marginBottom:10}}>Your receipt shows every step of how your share was computed.</p><button className="pri w" style={{marginBottom:8}} onClick={()=>view([myRc])}>👁 View my receipt</button><button className="w" onClick={()=>dl([myRc])}>⬇ Download PDF</button></>
+       :<p className="mut">Your receipt will appear here once the host sends it.</p>}</Item>}</>
+    :<Item><span className="mut">The host hasn't sent this period's bills yet. You'll get a notification when they do.</span></Item>}</List>};
+@@ -287,7 +290,7 @@
+     <div className="card row sp" style={{marginTop:12}}><div><div className="mut">Invite code</div><b style={{fontSize:22,letterSpacing:2}}>{sp.code}</b></div><button className="sm" onClick={()=>navigator.clipboard?.writeText(sp.code).then(()=>say('Code copied'))}>Copy</button></div>
+     <SpaceForm u={u} open={open} say={say}/></>}
+   </Sheet>}</AnimatePresence>
+-  <AnimatePresence>{rv&&<ReceiptView key="rv" list={rv.list} i={rv.i} setI={i=>setRv({...rv,i})} paid={x=>!!B.find(z=>z.id===x.cyc)?.paid?.[x.uid]} onClose={()=>setRv(null)} onDownload={dlR}/>}</AnimatePresence>
++  <AnimatePresence>{rv&&<ReceiptView key="rv" list={rv.list} i={rv.i} setI={i=>setRv({...rv,i})} paid={x=>!!B.find(z=>z.id===x.cyc)?.paid?.[x.uid]} onClose={()=>setRv(null)} onDownload={dlR}/>}{pm&&<PubmatView key="pm" list={pm} pay={sp.pay} say={say} onClose={()=>setPm(null)}/>}</AnimatePresence>
+   {gal&&<Gallery sp={sp} members={members} nm={nm} zoom={setZoom} onClose={()=>setGal(false)}/>}
+   {bz&&<Buys u={u} sp={sp} owner={owner} members={members} nm={nm} say={say} stay={stay} r={r} onClose={()=>setBz(false)}/>}
+   {tourEl}
+--- a/src/Settings.jsx	2026-11-09 09:59:21.000000000 +0000
++++ b/src/Settings.jsx	2026-12-06 19:14:53.804442240 +0000
+@@ -6,6 +6,7 @@
+ import {ping,pingWait} from './notify';
+ import {List,Item,Av,buzz} from './ui';
+ import AutoOff from './AutoOff';
++import {readQr,qrDataUrl} from './pubmat';
+ import {cyc,cycLabel,fmt,sessions,notify,FIX,defDue,cycEndOf,sameSet} from './lib';
+ 
+ const DFLT={inOn:false,inAt:'08:00',outOn:false,outAt:'17:00',days:[0,1,2,3,4,5,6],longOn:false,longH:10};
+@@ -25,6 +26,13 @@
+ // Space-level sections are visible to everyone but only the host can change them.
+ export default function Settings({u,sp,spaces,owner,members,nm,PF,P,X,r,cd,say,setOff,askNotif,switchAcc,delAcc,leave,delSpace,openSpaces,thm,setThm,hideN,setHideN,showUpdates,replayTour,openBuys,AO}){
+  const cfg=sp.cfg||{},sref=doc(db,'spaces',sp.id),[open,setOpen]=useState('space'),[rp,setRp]=useState({...DFLT,...(PF||{})}),[an,setAn]=useState(''),[hb,setHb]=useState(undefined),[busy,setBusy]=useState(false);
++ // payment details shown on the billing-summary picture: {method,name,num,qr}. The QR is kept as TEXT (read from the screenshot) and redrawn crisp, so it always scans.
++ const pay0=sp.pay||{},[py,setPy]=useState({method:pay0.method||'',name:pay0.name||'',num:pay0.num||'',qr:pay0.qr||''}),[qrImg,setQrImg]=useState('');
++ useEffect(()=>{const p=sp.pay||{};setPy({method:p.method||'',name:p.name||'',num:p.num||'',qr:p.qr||''})},[JSON.stringify(sp.pay||{})]);
++ useEffect(()=>{let dead=false;if(!py.qr){setQrImg('');return}qrDataUrl(py.qr,260).then(u=>!dead&&setQrImg(u)).catch(()=>!dead&&setQrImg(''));return()=>{dead=true}},[py.qr]);
++ const pickQr=async e=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;setBusy(true);try{const t=await readQr(f);setPy(v=>({...v,qr:t}));say('QR code read ✓ Tap “Save payment details” to keep it.',4500)}catch(err){say(err.message,6500)}finally{setBusy(false)}};
++ const savePay=async ev=>{ev.preventDefault();const p={method:py.method.trim().slice(0,20),name:py.name.trim().slice(0,40),num:py.num.trim().slice(0,30),qr:py.qr||''};
++  try{await updateDoc(sref,{pay:(p.method||p.name||p.num||p.qr)?p:deleteField()});buzz();say('Payment details saved ✓')}catch(err){say('Could not save: '+err.message,6000)}};
+  useEffect(()=>onSnapshot(doc(db,'meta','tick'),d=>setHb(d.exists()?d.data().at:null),()=>setHb(undefined)),[]);
+  const dirty=useRef(null),[saved,setSaved]=useState(false);
+  useEffect(()=>{if(!dirty.current)setRp({...DFLT,...(PF||{})})},[JSON.stringify(PF)]);
+@@ -176,6 +184,23 @@
+      {owner&&<button className="pri w">Save bill defaults</button>}</form></fieldset>
+    </Acc></Item>
+ 
++  <Item className="acc-wrap" data-tour="set-pay">
++   <Acc id="pay" open={open} set={setOpen} icon="💳" title="Payment details" sub={`${pay0.num||'No number yet'} · ${pay0.qr?'QR added':'no QR'} · shown on the billing summary`}>
++    {hostOnly}
++    <fieldset disabled={!owner}><form onSubmit={savePay}>
++     <label>Payment method (e.g. GCash, Maya, BPI)</label><input value={py.method} maxLength={20} placeholder="GCash" onChange={e=>setPy({...py,method:e.target.value})}/>
++     <label>Account name</label><input value={py.name} maxLength={40} placeholder="Juan Dela Cruz" onChange={e=>setPy({...py,name:e.target.value})}/>
++     <label>Number</label><input value={py.num} maxLength={30} inputMode="tel" placeholder="0917 123 4567" onChange={e=>setPy({...py,num:e.target.value})}/>
++     <label>QR code</label>
++     <p className="mut" style={{marginBottom:8}}>Upload a screenshot of your QR (even the whole GCash / bank screen is fine). The app reads it and redraws a clean, scannable QR on the picture.</p>
++     {qrImg&&<div style={{background:'#fff',borderRadius:16,padding:10,width:'fit-content',margin:'0 0 10px'}}><img src={qrImg} alt="QR preview" style={{display:'block',width:180,height:180}}/></div>}
++     <div className="row" style={{gap:8,marginBottom:10}}>
++      <label className="btn sm" style={{margin:0,cursor:'pointer'}}>{busy?'Reading…':py.qr?'Replace QR':'📷 Upload QR screenshot'}<input type="file" accept="image/*" hidden disabled={busy||!owner} onChange={pickQr}/></label>
++      {py.qr&&owner&&<button type="button" className="sm no" onClick={()=>setPy({...py,qr:''})}>Remove QR</button>}</div>
++     <p className="mut" style={{margin:'4px 0 10px'}}>These details are visible to everyone in the space and are printed on the billing summary you share.</p>
++     {owner&&<button className="pri w">Save payment details</button>}</form></fieldset>
++   </Acc></Item>
++
+   <Item className="acc-wrap" data-tour="alerts">
+    <Acc id="alerts" open={open} set={setOpen} icon="🔔" title="Notifications & reminders" sub={`${perm==='granted'?'On for this phone':'Off for this phone'} · ${nRem+(rp.longOn?1:0)} reminder${nRem+(rp.longOn?1:0)===1?'':'s'}`}>
+     {perm!=='granted'?<div className="warn">Notifications are off on this phone. <button className="sm" style={{marginLeft:6}} onClick={askNotif}>Enable notifications</button></div>
+--- a/src/main.jsx	2026-11-09 09:59:21.000000000 +0000
++++ b/src/main.jsx	2026-12-06 10:07:06.903966238 +0000
+@@ -1,4 +1,6 @@
+ import React from 'react';import {createRoot} from 'react-dom/client';import App from './App.jsx';import './styles.css';import {applyTheme} from './theme';
+ applyTheme();matchMedia('(prefers-color-scheme: light)').addEventListener?.('change',()=>applyTheme());
+ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
++// After a new deploy an open/installed app can still point at old file names ("Importing a module script failed"): reload once to fetch the new version.
++addEventListener('vite:preloadError',e=>{e.preventDefault();try{const t=+sessionStorage.getItem('pl')||0;if(Date.now()-t>20000){sessionStorage.setItem('pl',Date.now());location.reload()}}catch{location.reload()}});
+ createRoot(document.getElementById('root')).render(<App/>);
+--- a/src/styles.css	2026-11-09 09:59:21.000000000 +0000
++++ b/src/styles.css	2026-12-06 09:24:14.628868601 +0000
+@@ -80,6 +80,7 @@
+ .rv{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column}
+ .rvbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--navbg);border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}
+ .rvbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 12px calc(30px + env(safe-area-inset-bottom))}
++.pmimg{display:block;width:100%;max-width:520px;margin:auto;border-radius:18px;box-shadow:0 20px 60px #0008}
+ .paper{max-width:560px;margin:auto;background:#fff;color:#1c143c;border-radius:18px;overflow:hidden;user-select:text;box-shadow:0 20px 60px #0008}
+ .paper .ph{background:#170f2e;color:#fff;padding:18px 18px 16px}.pmark{width:30px;height:30px;border-radius:10px 10px 10px 3px;background:var(--lamp);display:block;flex:none}
+ .pname{font:800 20px 'Bricolage Grotesque',sans-serif;display:block}.psub{font-size:11px;color:#c8c1eb;line-height:1.35}
+--- a/package.json	2026-12-06 19:15:19.609328535 +0000
++++ b/package.json	2026-12-06 19:15:19.616687371 +0000
+@@ -13,6 +13,8 @@
+     "firebase-admin": "^12.1.0",
+     "framer-motion": "^11.2.0",
+     "jspdf": "^4.2.1",
++    "jsqr": "^1.4.0",
++    "qrcode-generator": "^2.0.4",
+     "react": "^18.3.1",
+     "react-dom": "^18.3.1"
+   },
