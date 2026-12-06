@@ -6,6 +6,7 @@ import {auth,db} from './firebase';
 import {ping,pingWait} from './notify';
 import {List,Item,Av,buzz} from './ui';
 import AutoOff from './AutoOff';
+import {readQr,qrDataUrl} from './pubmat';
 import {cyc,cycLabel,fmt,sessions,notify,FIX,defDue,cycEndOf,sameSet} from './lib';
 
 const DFLT={inOn:false,inAt:'08:00',outOn:false,outAt:'17:00',days:[0,1,2,3,4,5,6],longOn:false,longH:10};
@@ -25,6 +26,13 @@ function Acc({id,open,set,icon,title,sub,children}){const on=open===id;
 // Space-level sections are visible to everyone but only the host can change them.
 export default function Settings({u,sp,spaces,owner,members,nm,PF,P,X,r,cd,say,setOff,askNotif,switchAcc,delAcc,leave,delSpace,openSpaces,thm,setThm,hideN,setHideN,showUpdates,replayTour,openBuys,AO}){
  const cfg=sp.cfg||{},sref=doc(db,'spaces',sp.id),[open,setOpen]=useState('space'),[rp,setRp]=useState({...DFLT,...(PF||{})}),[an,setAn]=useState(''),[hb,setHb]=useState(undefined),[busy,setBusy]=useState(false);
+ // payment details shown on the billing-summary picture: {method,name,num,qr}. The QR is kept as TEXT (read from the screenshot) and redrawn crisp, so it always scans.
+ const pay0=sp.pay||{},[py,setPy]=useState({method:pay0.method||'',name:pay0.name||'',num:pay0.num||'',qr:pay0.qr||''}),[qrImg,setQrImg]=useState('');
+ useEffect(()=>{const p=sp.pay||{};setPy({method:p.method||'',name:p.name||'',num:p.num||'',qr:p.qr||''})},[JSON.stringify(sp.pay||{})]);
+ useEffect(()=>{let dead=false;if(!py.qr){setQrImg('');return}qrDataUrl(py.qr,260).then(u=>!dead&&setQrImg(u)).catch(()=>!dead&&setQrImg(''));return()=>{dead=true}},[py.qr]);
+ const pickQr=async e=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;setBusy(true);try{const t=await readQr(f);setPy(v=>({...v,qr:t}));say('QR code read ✓ Tap “Save payment details” to keep it.',4500)}catch(err){say(err.message,6500)}finally{setBusy(false)}};
+ const savePay=async ev=>{ev.preventDefault();const p={method:py.method.trim().slice(0,20),name:py.name.trim().slice(0,40),num:py.num.trim().slice(0,30),qr:py.qr||''};
+  try{await updateDoc(sref,{pay:(p.method||p.name||p.num||p.qr)?p:deleteField()});buzz();say('Payment details saved ✓')}catch(err){say('Could not save: '+err.message,6000)}};
  useEffect(()=>onSnapshot(doc(db,'meta','tick'),d=>setHb(d.exists()?d.data().at:null),()=>setHb(undefined)),[]);
  const dirty=useRef(null),[saved,setSaved]=useState(false);
  useEffect(()=>{if(!dirty.current)setRp({...DFLT,...(PF||{})})},[JSON.stringify(PF)]);
@@ -174,6 +182,23 @@ export default function Settings({u,sp,spaces,owner,members,nm,PF,P,X,r,cd,say,s
      <label>Payment due on day of the month after the cycle</label><select name="d" defaultValue={due}>{[...Array(28)].map((_,i)=><option key={i} value={i+1}>{i+1}</option>)}</select>
      <p className="mut" style={{margin:'4px 0 10px'}}>Changing these also updates bills that are not finalized yet (unless you set a custom value on that bill), and your dormmates are notified. Finalized bills never change.</p>
      {owner&&<button className="pri w">Save bill defaults</button>}</form></fieldset>
+   </Acc></Item>
+
+  <Item className="acc-wrap" data-tour="set-pay">
+   <Acc id="pay" open={open} set={setOpen} icon="💳" title="Payment details" sub={`${pay0.num||'No number yet'} · ${pay0.qr?'QR added':'no QR'} · shown on the billing summary`}>
+    {hostOnly}
+    <fieldset disabled={!owner}><form onSubmit={savePay}>
+     <label>Payment method (e.g. GCash, Maya, BPI)</label><input value={py.method} maxLength={20} placeholder="GCash" onChange={e=>setPy({...py,method:e.target.value})}/>
+     <label>Account name</label><input value={py.name} maxLength={40} placeholder="Juan Dela Cruz" onChange={e=>setPy({...py,name:e.target.value})}/>
+     <label>Number</label><input value={py.num} maxLength={30} inputMode="tel" placeholder="0917 123 4567" onChange={e=>setPy({...py,num:e.target.value})}/>
+     <label>QR code</label>
+     <p className="mut" style={{marginBottom:8}}>Upload a screenshot of your QR (even the whole GCash / bank screen is fine). The app reads it and redraws a clean, scannable QR on the picture.</p>
+     {qrImg&&<div style={{background:'#fff',borderRadius:16,padding:10,width:'fit-content',margin:'0 0 10px'}}><img src={qrImg} alt="QR preview" style={{display:'block',width:180,height:180}}/></div>}
+     <div className="row" style={{gap:8,marginBottom:10}}>
+      <label className="btn sm" style={{margin:0,cursor:'pointer'}}>{busy?'Reading…':py.qr?'Replace QR':'📷 Upload QR screenshot'}<input type="file" accept="image/*" hidden disabled={busy||!owner} onChange={pickQr}/></label>
+      {py.qr&&owner&&<button type="button" className="sm no" onClick={()=>setPy({...py,qr:''})}>Remove QR</button>}</div>
+     <p className="mut" style={{margin:'4px 0 10px'}}>These details are visible to everyone in the space and are printed on the billing summary you share.</p>
+     {owner&&<button className="pri w">Save payment details</button>}</form></fieldset>
    </Acc></Item>
 
   <Item className="acc-wrap" data-tour="alerts">
